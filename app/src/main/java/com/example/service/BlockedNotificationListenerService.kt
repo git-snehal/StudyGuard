@@ -9,6 +9,7 @@ import com.example.data.local.StudyDatabase
 import com.example.util.AppLimitCheckResult
 import com.example.util.AppLimitManager
 import com.example.util.EmergencyLockManager
+import com.example.util.NightWindowManager
 import com.example.util.NotificationBlockReportManager
 import com.example.util.StudyPreferences
 import kotlinx.coroutines.CoroutineScope
@@ -56,15 +57,16 @@ class BlockedNotificationListenerService : NotificationListenerService() {
         val emergencyLock = EmergencyLockManager.getInstance(context)
         val isNuclearBlockActive = emergencyLock.isNuclearBlockAppsActive()
         val isStudyActive = StudyPreferences.isStudyActive(context)
+        val isNightBlocked = NightWindowManager.isBlockedNow(context, pkg)
 
-        // Only block if a focus session, study mode, or nuclear focus is running
-        if (!isStudyActive && !isNuclearBlockActive) {
+        // Only block if a focus session, study mode, nuclear focus or the nightly limit applies
+        if (!isStudyActive && !isNuclearBlockActive && !isNightBlocked) {
             return
         }
 
         serviceScope.launch {
             try {
-                val shouldBlock = isAppDistraction(pkg)
+                val shouldBlock = isNightBlocked || isAppDistraction(pkg)
                 if (shouldBlock) {
                     // 1. Cancel notification so it doesn't alert the user
                     cancelNotification(sbn.key)

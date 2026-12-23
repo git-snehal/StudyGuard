@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <item
-        android:width="72dp"
-        android:height="72dp"
-        android:drawable="@drawable/luffy_study_image_1790402150695"
-        android:gravity="center" />
-</layer-list>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Shield with an open book cut out of it, so it also works as the monochrome icon -->
+    <path
+        android:fillColor="#FBBF24"
+        android:fillType="evenOdd"
+        android:pathData="M54,26 L77,34 V54 C77,68 67.5,77.5 54,83 C40.5,77.5 31,68 31,54 V34 Z M52.3,46.5 C48,43 42.5,42.3 38,43 V62 C42.5,61.3 48,62 52.3,65.5 Z M55.7,46.5 C60,43 65.5,42.3 70,43 V62 C65.5,61.3 60,62 55.7,65.5 Z" />
+</vector>

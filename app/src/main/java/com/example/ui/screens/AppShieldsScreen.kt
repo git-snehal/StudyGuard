@@ -248,6 +248,8 @@ fun AppShieldsScreen(
                         }
                     }
 
+                    com.example.ui.components.NightWindowCard()
+
                     // Special YouTube Shorts Blocker Card
                     Card(
                         modifier = Modifier.fillMaxWidth(),

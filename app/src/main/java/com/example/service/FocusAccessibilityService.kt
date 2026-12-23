@@ -13,6 +13,7 @@ import com.example.ui.lock.BlockedOverlayActivity
 import com.example.util.AppLimitCheckResult
 import com.example.util.AppLimitManager
 import com.example.util.EmergencyLockManager
+import com.example.util.NightWindowManager
 import com.example.util.ScheduledAutoLockManager
 import com.example.util.StudyPreferences
 import kotlinx.coroutines.CoroutineScope
@@ -30,8 +31,18 @@ class FocusAccessibilityService : AccessibilityService() {
     private var currentForegroundPackage: String? = null
     private var foregroundStartTime: Long = 0L
 
+    // Catches an app that is already open when the window closes, even if it sends no events
+    private val nightWindowCheck = object : Runnable {
+        override fun run() {
+            rootInActiveWindow?.packageName?.toString()?.let { blockOutsideNightWindow(it) }
+            mainHandler.postDelayed(this, NIGHT_WINDOW_CHECK_MS)
+        }
+    }
+
     override fun onServiceConnected() {
         super.onServiceConnected()
+        mainHandler.removeCallbacks(nightWindowCheck)
+        mainHandler.post(nightWindowCheck)
         serviceScope.launch {
             try {
                 val list = StudyGuardApp.instance.repository.getDistractionPackageNames()
@@ -73,8 +84,16 @@ class FocusAccessibilityService : AccessibilityService() {
             return
         }
 
+        // 0. YouTube & Telegram are only available from 10 PM to midnight
+        if (blockOutsideNightWindow(packageName)) {
+            return
+        }
+
         // 1. YouTube Shorts Detection & Blocking (Allow regular study videos unless YouTube itself is a blocked distraction!)
         if (packageName == "com.google.android.youtube") {
+            // This branch returns early, so the daily limit has to be checked here too
+            if (checkAppLimitLockout(packageName)) return
+
             val isFullDistraction = com.example.data.repository.StudyRepository.isPackageDistraction(packageName, context)
             if (isFullDistraction && (isStudyActive || isNuclearBlockActive)) {
                 checkAndBlockDistractionApp(packageName, isStudyActive, isNuclearBlockActive)
@@ -101,6 +120,44 @@ class FocusAccessibilityService : AccessibilityService() {
 
         // 4. Distraction App Interception (Timer, Nuclear Lock, or Scheduled Auto-Lock Gate)
         checkAndBlockDistractionApp(packageName, isStudyActive, isNuclearBlockActive)
+    }
+
+    private fun blockOutsideNightWindow(packageName: String): Boolean {
+        if (!NightWindowManager.isBlockedNow(applicationContext, packageName)) return false
+
+        val now = System.currentTimeMillis()
+        if (now - (packageInterceptTimes[packageName] ?: 0L) < 800L) return true
+        packageInterceptTimes[packageName] = now
+
+        val appName = try {
+            packageManager.getApplicationLabel(packageManager.getApplicationInfo(packageName, 0)).toString()
+        } catch (e: Exception) {
+            packageName
+        }
+        val reason = "$appName is available from 10 PM to 12 AM."
+        StudyPreferences.setLastBlockedApp(applicationContext, appName, reason)
+
+        performGlobalAction(GLOBAL_ACTION_HOME)
+        startActivity(
+            Intent(applicationContext, BlockedOverlayActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                        Intent.FLAG_ACTIVITY_NO_ANIMATION
+                putExtra(BlockedOverlayActivity.EXTRA_BLOCKED_APP_NAME, appName)
+                putExtra(BlockedOverlayActivity.EXTRA_IS_NIGHT_WINDOW, true)
+            }
+        )
+
+        serviceScope.launch {
+            StudyGuardApp.instance.repository.logDistractionEvent(
+                packageName = packageName,
+                appName = appName,
+                eventType = "NIGHT_WINDOW_BLOCKED",
+                reason = reason
+            )
+        }
+        return true
     }
 
     private fun checkAppLimitLockout(packageName: String): Boolean {
@@ -475,5 +532,14 @@ class FocusAccessibilityService : AccessibilityService() {
 
     override fun onInterrupt() {
         // Accessibility service interrupted
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacks(nightWindowCheck)
+        super.onDestroy()
+    }
+
+    private companion object {
+        const val NIGHT_WINDOW_CHECK_MS = 10_000L
     }
 }

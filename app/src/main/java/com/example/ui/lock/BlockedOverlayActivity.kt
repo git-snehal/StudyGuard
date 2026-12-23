@@ -90,6 +90,7 @@ class BlockedOverlayActivity : ComponentActivity() {
         val limitMins = intent.getIntExtra(EXTRA_LIMIT_MINS, 0)
         val usedMins = intent.getIntExtra(EXTRA_USED_MINS, 0)
         val cooldownRemainingSec = intent.getLongExtra(EXTRA_COOLDOWN_REMAINING_SEC, 0L)
+        val isNightWindow = intent.getBooleanExtra(EXTRA_IS_NIGHT_WINDOW, false)
 
         val themeMode = StudyPreferences.getThemeMode(this)
 
@@ -102,6 +103,7 @@ class BlockedOverlayActivity : ComponentActivity() {
                     isNuclearLock = isNuclear,
                     isAppLimitLock = isAppLimit,
                     isCooldownLock = isCooldown,
+                    isNightWindowLock = isNightWindow,
                     appLimitMins = limitMins,
                     appUsedMins = usedMins,
                     initialCooldownRemainingSec = cooldownRemainingSec,
@@ -143,6 +145,7 @@ class BlockedOverlayActivity : ComponentActivity() {
         const val EXTRA_STUDIED_MINS = "extra_studied_mins"
         const val EXTRA_IS_APP_LIMIT = "extra_is_app_limit"
         const val EXTRA_IS_COOLDOWN = "extra_is_cooldown"
+        const val EXTRA_IS_NIGHT_WINDOW = "extra_is_night_window"
         const val EXTRA_LIMIT_MINS = "extra_limit_mins"
         const val EXTRA_USED_MINS = "extra_used_mins"
         const val EXTRA_COOLDOWN_REMAINING_SEC = "extra_cooldown_remaining_sec"
@@ -157,6 +160,7 @@ fun BlockedScreenContent(
     isNuclearLock: Boolean = false,
     isAppLimitLock: Boolean = false,
     isCooldownLock: Boolean = false,
+    isNightWindowLock: Boolean = false,
     appLimitMins: Int = 0,
     appUsedMins: Int = 0,
     initialCooldownRemainingSec: Long = 0L,
@@ -299,7 +303,31 @@ fun BlockedScreenContent(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            if (isCooldownLock) {
+            if (isNightWindowLock) {
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E293B))
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            text = "OPENS AT",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = PrimaryIndigoLight
+                        )
+                        Text(
+                            text = "10:00 PM",
+                            fontSize = 44.sp,
+                            fontWeight = FontWeight.Black,
+                            color = TertiaryAmber
+                        )
+                    }
+                }
+            } else if (isCooldownLock) {
                 // 2-Hour Half-Time Cooldown Card
                 Card(
                     modifier = Modifier.fillMaxWidth(),
@@ -588,7 +616,7 @@ fun BlockedScreenContent(
             Spacer(modifier = Modifier.height(12.dp))
 
             // YouTube Educational video alternative
-            OutlinedButton(
+            if (!isNightWindowLock) OutlinedButton(
                 onClick = onOpenYouTubeStudy,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -639,7 +667,7 @@ fun BlockedScreenContent(
                         )
                     }
                 }
-            } else {
+            } else if (!isNightWindowLock) {
                 TextButton(
                     onClick = { showEmergencyDialog = true },
                     modifier = Modifier.testTag("emergency_unlock_button")
