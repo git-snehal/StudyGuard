@@ -137,7 +137,6 @@ class FocusAccessibilityService : AccessibilityService() {
         val reason = "$appName is available from 10 PM to 12 AM."
         StudyPreferences.setLastBlockedApp(applicationContext, appName, reason)
 
-        performGlobalAction(GLOBAL_ACTION_HOME)
         startActivity(
             Intent(applicationContext, BlockedOverlayActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -148,6 +147,12 @@ class FocusAccessibilityService : AccessibilityService() {
                 putExtra(BlockedOverlayActivity.EXTRA_IS_NIGHT_WINDOW, true)
             }
         )
+        // Going home straight away would cover the block screen, so only do it if that did not open
+        mainHandler.postDelayed({
+            if (rootInActiveWindow?.packageName?.toString() == packageName) {
+                performGlobalAction(GLOBAL_ACTION_HOME)
+            }
+        }, 700L)
 
         serviceScope.launch {
             StudyGuardApp.instance.repository.logDistractionEvent(
